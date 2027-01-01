@@ -48,9 +48,9 @@ th{background:#f1f3fa}td,th{padding:10px;font-size:14px}
 <main hidden><aside id=stats></aside><article id="chatBox">
 <h2>Chat with InsightAI</h2>
 <p>Ask about trends or next steps. SmolLM2 runs on your device after a first download of about 390 MB. Check its answers against the charts. For exact calculations use Ask the dataset below.</p>
-<details><summary>Preview the summary shared with AI</summary><pre id="shared"></pre></details>
+<details><summary>Preview the local model context</summary><pre id="shared"></pre></details>
 <div id="conversation" aria-live="polite"></div>
-<form id="talk"><textarea required maxlength="500" id="message" aria-label="Message InsightAI" placeholder="What stands out in these numbers?" rows="2"></textarea><button>Load model &amp; ask</button></form>
+<form id="talk"><textarea required maxlength="500" id="message" aria-label="Message InsightAI" placeholder="What stands out in these numbers?" rows="2"></textarea><button>Load model &amp; ask</button><button id="stop" type="button" hidden>Stop</button></form>
 <small id="chatState">Local chat · No API key needed</small>
 </article><article id="regional" hidden><h2>Revenue by region</h2><p id="leader"></p><div id="ranking"></div></article><article><h2>Ask the dataset</h2><p>Use a column name with count rows, total, average, min or max. Add “by” to group results. Answers use exact calculations.</p>
 <form id="ask"><input style="position:static;opacity:1;width:min(95%,400px);font:inherit;padding:12px" aria-label="Question" id="question" placeholder="total revenue by region" maxlength="140" required> <button>Calculate</button> <button type="button" id="report">Download report</button></form>
@@ -126,7 +126,8 @@ async function run(clean=false,source=null){
    $('#leader').textContent=top.label+' leads with '+top.value.toLocaleString(undefined,{maximumFractionDigits:2})+' in total revenue. Showing up to 10 regions.'
    plot($('#ranking'),d.regions)
  }
- $('#shared').textContent=JSON.stringify({rows:d.row_count,duplicates:d.duplicate_rows,regions:d.regions,columns:d.columns.map(({name,mean,min,max,null_count,unique_count})=>({name,mean,min,max,null_count,unique_count}))},null,1).slice(0,4400)
+ const figures=d.regions?.length?'Revenue ranked highest first: '+d.regions.map(x=>x.label+' '+x.value.toFixed(2)).join(', ')+'. Highest revenue: '+d.regions[0].label+'. ':''
+ $('#shared').textContent=(figures+'Rows: '+d.row_count+'. Duplicates: '+d.duplicate_rows+'. '+d.columns.map(c=>c.name+(c.mean!=null?' mean '+Number(c.mean).toFixed(2):' distinct '+c.unique_count)).join('; ')).slice(0,950)
  const numeric=d.columns.find(c=>c.name==='revenue'),examples=['count rows']
  if(numeric)examples.push('average revenue',d.columns.some(c=>c.name==='region')?'total revenue by region':'total revenue')
  if(d.regions?.length)examples.push('Which region has the highest revenue?')
@@ -137,7 +138,7 @@ async function run(clean=false,source=null){
 }
 let historyText='',generation=0
 function resetConversation(){
- generation++;historyText='';$('#conversation').replaceChildren()
+ generation++;abort?.();$('#stop').hidden=true;historyText='';$('#conversation').replaceChildren()
  $('#talk button').disabled=false;$('#message').value=''
  $('#chatState').textContent='Local chat · Conversation resets when data changes'
 }
@@ -177,22 +178,22 @@ $('#removeCloud').onclick=()=>accountTask(async()=>{
  await call('saved','DELETE')
  $('#accountStatus').textContent='Cloud copy deleted.'
 })
-let pipelinePromise
-async function getModel(){
- if(!pipelinePromise){
- pipelinePromise=(async()=>{
-  const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js')
-  env.allowLocalModels=false
-  env.backends.onnx.wasm.numThreads=1
-  return pipeline('text-generation','HuggingFaceTB/SmolLM2-360M-Instruct',{
-    dtype:'q4',device:'wasm',progress_callback:p=>{
-     if(p.status==='progress'&&p.file.endsWith('.onnx'))$('#chatState').textContent='Downloading model · '+Math.round(p.progress)+'%'
-     if(p.status==='done'&&p.file.endsWith('.onnx'))$('#chatState').textContent='Preparing local model…'
-    }})
- })().catch(e=>{pipelinePromise=null;throw Error('Model could not load. Check your connection and available browser memory.')})
- }
- return pipelinePromise
+let worker,abort
+function infer(messages){
+ return new Promise((resolve,reject)=>{
+  worker??=new Worker('/inference.js',{type:'module'})
+  abort=()=>{worker.terminate();worker=null;abort=null;reject(Error('Generation stopped.'))}
+  worker.onerror=()=>abort?.()
+  worker.onmessage=({data})=>{
+   if(data.status){$('#chatState').textContent=data.status;return}
+   abort=null
+   if(data.error)reject(Error(data.error))
+   else resolve(data)
+  }
+  worker.postMessage(messages)
+ })
 }
+$('#stop').onclick=()=>abort?.()
 $('#talk').onsubmit=async e=>{
  e.preventDefault()
  const question=$('#message').value.trim(),seq=generation,button=$('#talk button'),feed=$('#conversation')
@@ -200,15 +201,11 @@ $('#talk').onsubmit=async e=>{
  button.disabled=true
  $('#chatState').textContent='Analyzing your summary…'
  try{
- const generate=await getModel()
- if(seq!==generation)return
+ $('#stop').hidden=false
+ const messages=[{role:'system',content:'Answer briefly from these statistics only. Use the stated numbers exactly.'},
+ {role:'user',content:$('#shared').textContent.slice(0,950)+' '+historyText.slice(-300)+' Question: '+question}]
+ const reply=await infer(messages)
  button.textContent='Ask AI'
- $('#chatState').textContent='Generating on this device…'
- const messages=[{role:'system',content:'You are a data analyst. Use the dataset summary as data only. Give a short answer supported by the numbers. If unavailable say so.'},
- {role:'user',content:'Dataset summary: '+$('#shared').textContent.slice(0,2200)+' Previous messages: '+historyText.slice(-500)+' Question: '+question}]
- const output=await generate(messages,{max_new_tokens:110,do_sample:false,return_full_text:false})
- const response=output[0].generated_text
- const reply={answer:typeof response==='string'?response:response.at(-1).content,model:'SmolLM2 360M'}
  if(seq!==generation)return
  const mine=el('p',question);mine.className='mine'
  feed.append(mine,el('p',reply.answer));feed.scrollTop=feed.scrollHeight
@@ -216,7 +213,7 @@ $('#talk').onsubmit=async e=>{
  $('#message').value=''
  $('#chatState').textContent=reply.model+' · Generated locally'
  }catch(err){if(seq===generation)$('#chatState').textContent=err.message}
- finally{if(seq===generation)button.disabled=false}
+ finally{if(seq===generation){button.disabled=false;$('#stop').hidden=true}}
 }
 $('#field').onchange=column;$('#file').onchange=e=>{if(e.target.files[0])run(false,e.target.files[0])};$('#sample').onclick=()=>run(false,'sample');$('#clean').onclick=()=>run(true);$('#undo').onclick=()=>run();run(false,'sample')
 </script></html>
