@@ -12,6 +12,8 @@ from insightai.backend.app.services.workspace import router
 
 app = FastAPI()
 app.include_router(router)
+from insightai.backend.app.services.inference import answer
+app.post("/api/chat")(answer)
 
 
 @app.get("/api/health")
