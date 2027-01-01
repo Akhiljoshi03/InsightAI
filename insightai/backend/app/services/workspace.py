@@ -93,6 +93,27 @@ def finish(request:Request,neon_auth_session_verifier:str=""):
     return out
 
 
+class CodeRequest(BaseModel):
+    email: str = Field(min_length=5,max_length=254,pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    code: str | None = Field(default=None,pattern=r"^\d{6}$")
+
+
+@router.post("/email")
+def email_login(request:Request,response:Response,item:CodeRequest):
+    check(request)
+    response.headers["Cache-Control"]="no-store"
+    if not item.code:
+        res=upstream(request,"email-otp/send-verification-otp",{"email":item.email,"type":"sign-in"})
+        if not res.is_success:
+            raise HTTPException(429 if res.status_code==429 else 503,"Unable to send a code. Try again later.")
+        return {"sent":True}
+    res=upstream(request,"sign-in/email-otp",{"email":item.email,"otp":item.code})
+    if not res.is_success or not res.json().get("user"):
+        raise HTTPException(401,"Invalid or expired code.")
+    relay(res,response)
+    return {"ok":True}
+
+
 @router.post("/logout")
 def logout(request:Request,response:Response):
     check(request)
