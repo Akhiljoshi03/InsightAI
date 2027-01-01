@@ -1,13 +1,32 @@
 <!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>InsightAI · Data workspace</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:28px 5%;max-width:1200px;font:16px/1.5 system-ui;color:#182440;background:#f3f5fa}header,aside,nav{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}header{padding-bottom:24px;border-bottom:1px solid #d5dae5}b,a{color:#4940c9}h1{font-size:clamp(32px,5vw,53px);letter-spacing:-.05em;margin-bottom:0}p,small{color:#53617a}button,label,select{font:inherit;background:white;color:#253862;padding:10px 15px;border:1px solid #c8d0e0;border-radius:10px;cursor:pointer;max-width:100%}label,button:hover{background:#493fd2;color:white}label:focus-within{outline:3px solid orange}input{position:absolute;width:1px;opacity:0}section,article{padding:21px;background:white;border:1px solid #e2e5ef;border-radius:15px;margin:14px 0}section{flex:1;min-width:140px;margin:0}strong{display:block;font-size:30px}nav{justify-content:start}article{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left}th,td{border-bottom:1px solid #eee;padding:10px 18px 10px 0}td{max-width:320px;overflow:hidden;text-overflow:ellipsis}h2{font-size:19px}#bars div{background:#deddfc;height:12px;border-radius:5px;margin:5px 0 13px}#status{min-height:24px}
+</style><style id="studio">:focus-visible{outline:3px solid #f19832;outline-offset:4px}button{transition:background .16s,box-shadow .16s}
+body{background:#f5f6fb;padding-top:20px;font-size:15px;color:#171d38}
+header b{font-size:21px;letter-spacing:-.04em}header{padding-bottom:17px}a{text-decoration:none;font-weight:600}
+#intro{background:#211e54;color:white;padding:28px 32px;border-radius:20px;position:relative;overflow:hidden;margin:22px 0}
+#intro svg{position:absolute;width:36%;height:100%;right:0;top:0}
+#intro p{color:#dddff8;max-width:59%;margin:8px 0 0}h1{margin:0;font-size:clamp(29px,4vw,43px)}
+button,label,select,#question{font-weight:550;border-radius:9px;border:1px solid #d7daeb}
+#question{width:auto!important;min-width:0;flex:1 1 260px}
+button:disabled{opacity:.52;cursor:default;background:white;color:#53617a}
+#ask,nav,.prompts{display:flex;gap:9px;flex-wrap:wrap}
+#ask button:first-of-type,label{background:#5142cf;color:white}
+.prompts button{font-size:13px;padding:6px 10px;background:#f0efff;color:#4236a8;border:0}
+.prompts button:hover{background:#dfdcff}
+#status{font-size:13px;margin:12px 0}h2{margin:0;letter-spacing:-.03em}
+article,section{box-shadow:0 4px 16px #20205b08}
+section{color:#53617a;font-size:14px;border-top:3px solid #8a81ed;padding:16px 20px}
+section:nth-child(n+3){border-color:#31aa97}strong{color:#191d38;letter-spacing:-.04em}
+th{background:#f1f3fa}td,th{padding:10px;font-size:14px}
+@media(max-width:670px){#intro svg{display:none}#intro p{max-width:none}#intro,article{padding:18px}section{min-width:40%;padding:12px}nav>*{flex:1 1 42%;text-align:center;padding:10px 5px;font-size:14px}}
 </style>
 <header><b>◈ InsightAI</b><a href="https://github.com/Akhiljoshi03/InsightAI">View source ↗</a></header>
-<h1>Explore your data</h1><p>Profile a CSV, remove duplicate rows and inspect numeric trends. The demo processes files in server memory. Use non-sensitive data only.</p>
+<div id="intro"><svg viewBox="0 0 360 160" aria-hidden="true"><path d="M-10 65 Q90 6 163 85 T380 10" stroke="#948bff" fill="none"/><path d="M-10 71 Q90 13 163 85 T380 15" stroke="#948bff" fill="none"/><path d="M-10 77 Q90 20 163 85 T380 20" stroke="#948bff" fill="none"/><path d="M-10 83 Q90 27 163 85 T380 25" stroke="#948bff" fill="none"/><path d="M-10 89 Q90 34 163 85 T380 30" stroke="#948bff" fill="none"/><path d="M-10 95 Q90 41 163 85 T380 35" stroke="#948bff" fill="none"/><path d="M-10 101 Q90 48 163 85 T380 40" stroke="#948bff" fill="none"/><path d="M-10 107 Q90 55 163 85 T380 45" stroke="#948bff" fill="none"/><path d="M-10 113 Q90 62 163 85 T380 50" stroke="#948bff" fill="none"/><path d="M-10 119 Q90 69 163 85 T380 55" stroke="#948bff" fill="none"/><path d="M-10 125 Q90 76 163 85 T380 60" stroke="#60dfcf" fill="none"/><path d="M-10 131 Q90 83 163 85 T380 65" stroke="#60dfcf" fill="none"/><path d="M-10 137 Q90 90 163 85 T380 70" stroke="#60dfcf" fill="none"/><path d="M-10 143 Q90 97 163 85 T380 75" stroke="#60dfcf" fill="none"/><path d="M-10 149 Q90 104 163 85 T380 80" stroke="#60dfcf" fill="none"/><path d="M-10 155 Q90 111 163 85 T380 85" stroke="#60dfcf" fill="none"/><path d="M-10 161 Q90 118 163 85 T380 90" stroke="#60dfcf" fill="none"/></svg><h1>Explore your data</h1><p>Profile a CSV, remove duplicate rows and inspect numeric trends. The demo processes files in server memory. Use non-sensitive data only.</p></div>
 <nav><label>Choose CSV<input type=file accept=".csv" id=file></label><button id=sample>Load sales sample</button><button id=clean>Clean rows</button><button id=undo>Restore original</button></nav><p id=status role=status></p>
 <main hidden><aside id=stats></aside><article><h2>Ask the dataset</h2><p>Use a column name with count rows, total, average, min or max. Add “by” to group results. Answers use exact calculations.</p>
 <form id="ask"><input style="position:static;opacity:1;width:min(95%,400px);font:inherit;padding:12px" aria-label="Question" id="question" placeholder="total revenue by region" maxlength="140" required> <button>Calculate</button> <button type="button" id="report">Download report</button></form>
-<div id="answer" role="status"></div></article><article><aside><h2>Column details</h2><select id=field aria-label="Column"></select></aside><p id=summary></p><div id=bars></div><small id=forecast></small></article><article><h2>Data preview · first 20 rows</h2><table></table></article></main>
+<p class="prompts"></p><div id="answer" role="status"></div></article><article><aside><h2>Column details</h2><select id=field aria-label="Column"></select></aside><p id=summary></p><div id=bars></div><small id=forecast></small></article><article><h2>Data preview · first 20 rows</h2><table></table></article></main>
 <script>
 const $=id=>document.querySelector(id),el=(t,s)=>{let e=document.createElement(t);e.textContent=s;return e}
 let raw,nameOfFile,data,version=0,cleaned=false
@@ -46,6 +65,9 @@ async function run(clean=false,source=null){
  cleaned=clean;data=d;$("#answer").replaceChildren();$('#status').textContent=nameOfFile+(clean?' · Trimmed text, dropped empty rows and removed duplicates':' · Original')
  $('#stats').replaceChildren(...['Rows','Columns','Duplicates','Missing cells'].map((s,i)=>{let e=el('section',s);e.append(el('strong',[d.row_count,d.column_count,d.duplicate_rows,d.columns.reduce((n,c)=>n+c.null_count,0)][i].toLocaleString()));return e}))
  $('#field').replaceChildren(...d.columns.map(c=>new Option(c.name)));$('#field').selectedIndex=Math.max(0,d.columns.findIndex(c=>c.name==='revenue'));column()
+ const numeric=d.columns.find(c=>c.name==='revenue'),examples=['count rows']
+ if(numeric)examples.push('average revenue',d.columns.some(c=>c.name==='region')?'total revenue by region':'total revenue')
+ $('.prompts').replaceChildren(...examples.map(q=>{let btn=el('button',q);btn.onclick=()=>{$('#question').value=q;$('#ask').requestSubmit()};return btn}))
  const table=$('table');table.replaceChildren();for(const row of [null,...d.preview]){let tr=table.insertRow();for(const c of d.columns)tr.append(el(row?'td':'th',row?(row[c.name]??'—'):c.name))}
  $('main').hidden=false;$('#clean').disabled=clean;$('#undo').disabled=!clean
  }catch(e){if(v===version)$('#status').textContent=e.message}
