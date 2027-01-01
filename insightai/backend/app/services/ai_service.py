@@ -36,6 +36,19 @@ Respond ONLY as JSON with this exact shape:
 
 
 def chat_about_dataset(profile: dict, question: str, history: list[dict]) -> dict:
+    if not settings.openai_api_key:
+        columns = profile.get("columns", [])
+        missing = sum(c["null_count"] for c in columns)
+        summary = (f"Local profile: {profile['row_count']} rows, {len(columns)} columns, "
+                   f"{profile['duplicate_rows']} duplicate rows and {missing} missing values.")
+        details = [c for c in columns if re.search(r"\b"+re.escape(c["name"])+r"\b", question, re.I)]
+        if details:
+            summary += " " + " ".join(
+                f"{c['name']}: {c['unique_count']} unique, {c['null_count']} missing."
+                for c in details[:5])
+        else:
+            summary += " Columns: " + ", ".join(c["name"] for c in columns[:15])
+        return {"text": summary, "confidence": 100, "chart_suggestion": "none"}
     context = {
         "row_count": profile.get("row_count"),
         "columns": profile.get("columns"),

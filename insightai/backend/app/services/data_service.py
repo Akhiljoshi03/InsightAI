@@ -16,7 +16,7 @@ import pandas as pd
 
 def load_dataframe(file_path: str, file_type: str) -> pd.DataFrame:
     if file_type == "csv":
-        return pd.read_csv(file_path)
+        return pd.read_csv(file_path, keep_default_na=False, na_values=["", "NaN", "NULL"])
     if file_type in ("xlsx", "xls"):
         return pd.read_excel(file_path)
     if file_type == "json":
@@ -26,17 +26,21 @@ def load_dataframe(file_path: str, file_type: str) -> pd.DataFrame:
 
 def _json_safe(value: Any) -> Any:
     """Recursively convert numpy/pandas scalars to native JSON-serializable types."""
+    if isinstance(value, pd.Timestamp):
+        return value.isoformat()
+    if value is pd.NaT or value is pd.NA:
+        return None
     if isinstance(value, (np.integer,)):
         return int(value)
     if isinstance(value, (np.floating,)):
-        return None if np.isnan(value) else float(value)
+        return None if not np.isfinite(value) else float(value)
     if isinstance(value, (np.bool_,)):
         return bool(value)
     if isinstance(value, dict):
         return {k: _json_safe(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_json_safe(v) for v in value]
-    if isinstance(value, float) and np.isnan(value):
+    if isinstance(value, float) and not np.isfinite(value):
         return None
     return value
 

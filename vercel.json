@@ -1,3 +1,1 @@
-{
-  "redirects": [{"source":"/","destination":"https://akhil-joshi-analytics-lab.swiftblock4.chatgpt.site/#InsightAI","permanent":false}]
-}
+{"outputDirectory":"public","functions":{"api/index.py":{"includeFiles":"insightai/backend/app/services/data_service.py","excludeFiles":"{insightai/frontend/**,insightai/backend/tests/**}"}},"rewrites":[{"source":"/api/:path*","destination":"/api/index"}]}

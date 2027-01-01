@@ -1,0 +1,12 @@
+from fastapi.testclient import TestClient
+from api.index import app
+from pathlib import Path
+
+def test_workspace():
+    client = TestClient(app)
+    assert client.get("/api/health").json()["status"] == "ok"
+    result = client.post("/api/analyze",content=Path("public/sample.csv").read_bytes())
+    assert result.json()["row_count"] == 2000
+    assert "revenue" in result.json()["forecast"]
+    assert client.post("/api/analyze?clean=true",content="x,y\n1,a\n1,a\n").json()["row_count"] == 1
+    assert client.post("/api/analyze",content="").status_code == 400

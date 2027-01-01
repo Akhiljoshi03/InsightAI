@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>InsightAI · Data workspace</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:28px 5%;max-width:1200px;font:16px/1.5 system-ui;color:#182440;background:#f3f5fa}header,aside,nav{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}header{padding-bottom:24px;border-bottom:1px solid #d5dae5}b,a{color:#4940c9}h1{font-size:clamp(32px,5vw,53px);letter-spacing:-.05em;margin-bottom:0}p,small{color:#53617a}button,label,select{font:inherit;background:white;color:#253862;padding:10px 15px;border:1px solid #c8d0e0;border-radius:10px;cursor:pointer;max-width:100%}label,button:hover{background:#493fd2;color:white}label:focus-within{outline:3px solid orange}input{position:absolute;width:1px;opacity:0}section,article{padding:21px;background:white;border:1px solid #e2e5ef;border-radius:15px;margin:14px 0}section{flex:1;min-width:140px;margin:0}strong{display:block;font-size:30px}nav{justify-content:start}article{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left}th,td{border-bottom:1px solid #eee;padding:10px 18px 10px 0}td{max-width:320px;overflow:hidden;text-overflow:ellipsis}h2{font-size:19px}#bars div{background:#deddfc;height:12px;border-radius:5px;margin:5px 0 13px}#status{min-height:24px}
+</style>
+<header><b>◈ InsightAI</b><a href="https://github.com/Akhiljoshi03/InsightAI">View source ↗</a></header>
+<h1>Explore your data</h1><p>Profile a CSV, remove duplicate rows and inspect numeric trends. The demo processes files in server memory. Use non-sensitive data only.</p>
+<nav><label>Choose CSV<input type=file accept=".csv" id=file></label><button id=sample>Load sales sample</button><button id=clean>Clean rows</button><button id=undo>Restore original</button></nav><p id=status role=status></p>
+<main hidden><aside id=stats></aside><article><aside><h2>Column details</h2><select id=field aria-label="Column"></select></aside><p id=summary></p><div id=bars></div><small id=forecast></small></article><article><h2>Data preview · first 20 rows</h2><table></table></article></main>
+<script>
+const $=id=>document.querySelector(id),el=(t,s)=>{let e=document.createElement(t);e.textContent=s;return e}
+let raw,nameOfFile,data,version=0
+function column(){
+ const c=data.columns[$('#field').selectedIndex]
+ $('#summary').textContent=[c.dtype,c.unique_count+' unique',c.null_count+' missing',c.mean!=null?'Mean '+Number(c.mean).toFixed(2):''].filter(Boolean).join(' · ')
+ const bars=$('#bars');bars.replaceChildren()
+ const means=['min','p25','median','p75','max'].filter(k=>c[k]!=null)
+ const max=Math.max(...means.map(k=>Math.abs(c[k])),1)
+ for(const k of means){bars.append(el('small',k+'   '+Number(c[k]).toLocaleString()));let b=el('div','');b.style.width=Math.abs(c[k])/max*100+'%';bars.append(b)}
+ const val=data.forecast[c.name];$('#forecast').textContent=val==null?'Most frequent value: '+(c.mode??'Unavailable'):'Linear estimate for the next row: '+val+' · Uses existing row order, without seasonality.'
+}
+async function run(clean=false,source=null){
+ const v=++version;$('#status').textContent='Analysing…';$('main').hidden=true
+ try{
+ if(source){const file=source==='sample'?await fetch('/sample.csv').then(r=>r.blob()):source;if(file.size>600000)throw Error('Choose a file under 600 KB.');const text=await file.text();if(v!==version)return;raw=text;nameOfFile=file.name||'Sales sample'}
+ const r=await fetch('/api/analyze?clean='+clean,{method:'POST',body:raw});const d=await r.json();if(v!==version)return;if(!r.ok)throw Error(d.detail||'Analysis failed')
+ data=d;$('#status').textContent=nameOfFile+(clean?' · Trimmed text, dropped empty rows and removed duplicates':' · Original')
+ $('#stats').replaceChildren(...['Rows','Columns','Duplicates','Missing cells'].map((s,i)=>{let e=el('section',s);e.append(el('strong',[d.row_count,d.column_count,d.duplicate_rows,d.columns.reduce((n,c)=>n+c.null_count,0)][i].toLocaleString()));return e}))
+ $('#field').replaceChildren(...d.columns.map(c=>new Option(c.name)));$('#field').selectedIndex=Math.max(0,d.columns.findIndex(c=>c.name==='revenue'));column()
+ const table=$('table');table.replaceChildren();for(const row of [null,...d.preview]){let tr=table.insertRow();for(const c of d.columns)tr.append(el(row?'td':'th',row?(row[c.name]??'—'):c.name))}
+ $('main').hidden=false;$('#clean').disabled=clean;$('#undo').disabled=!clean
+ }catch(e){if(v===version)$('#status').textContent=e.message}
+}
+$('#field').onchange=column;$('#file').onchange=e=>{if(e.target.files[0])run(false,e.target.files[0])};$('#sample').onclick=()=>run(false,'sample');$('#clean').onclick=()=>run(true);$('#undo').onclick=()=>run();run(false,'sample')
+</script></html>
