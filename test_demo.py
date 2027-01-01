@@ -80,4 +80,22 @@ def test_google_and_private_save(monkeypatch):
     assert c.delete("/api/saved",headers=opts).json() is None
     assert c.post("/api/logout",headers=opts).status_code==200
     assert c.get("/api/saved").status_code==401
+    with Adapter() as sql:
+        assert w.gmail_owner(sql,"test@gmail.com","first")=="first"
+    challenge=c.get("/api/workspace").json()["nonce"]
+    cookie=c.cookies[w.CHALLENGE]
+    claims={"nonce":"bad","sub":"123","email":"test@gmail.com","email_verified":True}
+    monkeypatch.setattr(w,"verify_google",lambda token:claims)
+    def login():
+        return c.post("/api/google/credential",json={"credential":"mockcredential"},headers=opts)
+    assert login().status_code==401
+    claims["nonce"]=challenge
+    assert login().status_code==200
+    assert c.get("/api/workspace").json()["user"]=="test@gmail.com"
+    assert c.post("/api/saved",json=item,headers=opts).json()==item
+    assert conn.execute("SELECT uid FROM insight_save").fetchone()[0]=="first"
+    c.cookies.set(w.CHALLENGE,cookie)
+    assert login().status_code==401
+    assert c.post("/api/logout",headers=opts).status_code==200
+    assert c.get("/api/saved").status_code==401
     conn.close()

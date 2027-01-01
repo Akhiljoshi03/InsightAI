@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>InsightAI · Data workspace</title>
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><title>InsightAI · Data workspace</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:28px 5%;max-width:1200px;font:16px/1.5 system-ui;color:#182440;background:#f3f5fa}header,aside,nav{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}header{padding-bottom:24px;border-bottom:1px solid #d5dae5}b,a{color:#4940c9}h1{font-size:clamp(32px,5vw,53px);letter-spacing:-.05em;margin-bottom:0}p,small{color:#53617a}button,label,select{font:inherit;background:white;color:#253862;padding:10px 15px;border:1px solid #c8d0e0;border-radius:10px;cursor:pointer;max-width:100%}label,button:hover{background:#493fd2;color:white}label:focus-within{outline:3px solid orange}input{position:absolute;width:1px;opacity:0}section,article{padding:21px;background:white;border:1px solid #e2e5ef;border-radius:15px;margin:14px 0}section{flex:1;min-width:140px;margin:0}strong{display:block;font-size:30px}nav{justify-content:start}article{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left}th,td{border-bottom:1px solid #eee;padding:10px 18px 10px 0}td{max-width:320px;overflow:hidden;text-overflow:ellipsis}h2{font-size:19px}#bars div{background:#deddfc;height:12px;border-radius:5px;margin:5px 0 13px}#status{min-height:24px}
 </style><style id="studio">
@@ -10,7 +10,7 @@
 #conversation .mine{background:#e9e7ff;margin-left:12%}
 #talk{display:flex;gap:8px;flex-wrap:wrap}
 #talk textarea{flex:1;min-width:180px;font:inherit;resize:vertical;padding:12px;border:1px solid #c8d0e0;border-radius:10px}
-#talk button,#signin{background:#493fd2;color:white}
+#talk button{background:#493fd2;color:white}
 #talk button:disabled{background:#606588}
 #chatBox summary{cursor:pointer;font-size:14px;color:#4940c9}
 #shared{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -41,7 +41,7 @@ section:nth-child(n+3){border-color:#31aa97}strong{color:#191d38;letter-spacing:
 th{background:#f1f3fa}td,th{padding:10px;font-size:14px}
 @media(max-width:670px){#intro svg{display:none}#intro p{max-width:none}#intro,article{padding:18px}section{min-width:40%;padding:12px}nav>*{flex:1 1 42%;text-align:center;padding:10px 5px;font-size:14px}}
 </style>
-<header><b>◈ InsightAI</b><a href="https://github.com/Akhiljoshi03/InsightAI">View source ↗</a><button id="signin" hidden>Sign in with Google</button><button id="emailOption" hidden>Use email code</button></header>
+<header><b>◈ InsightAI</b><a href="https://github.com/Akhiljoshi03/InsightAI">View source ↗</a><div id="signin" hidden></div><button id="emailOption" hidden>Use email code</button></header>
 <form id="emailForm" hidden>
  <input type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Account email" id="mailbox">
  <input type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" placeholder="6-digit code" aria-label="Email verification code" id="otp" hidden>
@@ -160,8 +160,22 @@ async function accountTask(fn){
 }
 accountTask(async()=>{
  const cfg=await call('workspace')
- $('#signin').hidden=!cfg.signin||!!cfg.user
- $('#emailOption').hidden=$('#signin').hidden
+ $('#signin').hidden=!!cfg.user
+ $('#emailOption').hidden=!cfg.signin||!!cfg.user
+ if(!cfg.user){
+  const sdk=document.createElement('script')
+  sdk.src='https://accounts.google.com/gsi/client'
+  sdk.onerror=()=>{$('#accountStatus').textContent='Google unavailable. Use email code to sign in.'}
+  sdk.onload=()=>{
+   google.accounts.id.initialize({client_id:cfg.client,nonce:cfg.nonce,auto_select:false,
+    callback:({credential})=>accountTask(async()=>{
+     await call('google/credential','POST',{credential})
+     location.replace('/')
+    })})
+   google.accounts.id.renderButton($('#signin'),{type:'standard',theme:'outline',size:'large'})
+  }
+  document.head.append(sdk)
+ }
  $('#account').hidden=!cfg.user
  $('#email').textContent=cfg.user||''
 
@@ -189,7 +203,7 @@ $('#emailForm').onsubmit=e=>{
  }finally{button.disabled=false}
  })
 }
-$('#signin').onclick=()=>accountTask(async()=>location.assign((await call('google','POST')).url))
+
 $('#logout').onclick=()=>accountTask(async()=>{await call('logout','POST');location.replace('/')})
 $('#save').onclick=()=>accountTask(async()=>{
  if(!raw||$('main').hidden)throw Error('Load a CSV first.')

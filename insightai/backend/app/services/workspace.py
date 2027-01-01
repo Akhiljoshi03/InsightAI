@@ -1,5 +1,7 @@
 """Production-only Neon workspace and managed authentication."""
 import os
+import secrets
+import hashlib
 import json
 import time
 from urllib.parse import urlsplit
@@ -47,7 +49,75 @@ def relay(res, out):
                            max_age=max(0,int(c.expires-time.time())) if c.expires else None)
 
 
+CLIENT = "464176415832-k2voa8nf6d5coautfvv8jo5tgstuh7pa.apps.googleusercontent.com"
+SESSION = "__Host-insight"
+CHALLENGE = "__Host-login"
+COOKIE = dict(secure=True, httponly=True, samesite="lax", path="/")
+
+
+def digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def gmail_owner(conn, email, uid):
+    # Only merge identities for verified Gmail addresses, never third-party emails.
+    conn.execute("CREATE TABLE IF NOT EXISTS insight_gmail (account text primary key, uid text not null)")
+    account = digest(email.lower())
+    conn.execute("INSERT INTO insight_gmail VALUES (%s,%s) ON CONFLICT(account) DO NOTHING", (account,uid))
+    return conn.execute("SELECT uid FROM insight_gmail WHERE account=%s",(account,)).fetchone()[0]
+
+
+def verify_google(credential):
+    from google.auth.transport.requests import Request as Transport
+    from google.oauth2.id_token import verify_oauth2_token
+    return verify_oauth2_token(credential,Transport(),CLIENT)
+
+
+class Credential(BaseModel):
+    credential: str = Field(min_length=10, max_length=8192)
+
+
+@router.post("/google/credential")
+def direct_google(request:Request,response:Response,item:Credential):
+    check(request)
+    expected=request.cookies.get(CHALLENGE)
+    if not expected:
+        raise HTTPException(400,"Reload InsightAI to sign in.")
+    try:
+        claims=verify_google(item.credential)
+    except ValueError:
+        raise HTTPException(401,"Invalid Google credential")
+    if (not claims.get("sub") or not claims.get("email") or claims.get("email_verified") is not True
+            or not secrets.compare_digest(digest(expected),claims.get("nonce",""))):
+        raise HTTPException(401,"Google verification failed")
+    email=claims["email"].lower()
+    token=secrets.token_urlsafe(36)
+    now=int(time.time())
+    with db() as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS insight_sessions (sid text primary key, challenge text unique, uid text, email text, expires bigint)")
+        conn.execute("DELETE FROM insight_sessions WHERE expires<=%s",(now,))
+        uid="google:"+claims["sub"]
+        if email.endswith("@gmail.com"):
+            uid=gmail_owner(conn,email,uid)
+        result=conn.execute("INSERT INTO insight_sessions VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                            (digest(token),digest(expected),uid,email,now+86400))
+        if result.rowcount!=1:
+            raise HTTPException(401,"Sign-in already used")
+    response.headers["Cache-Control"]="no-store"
+    response.delete_cookie(CHALLENGE,**COOKIE)
+    response.set_cookie(SESSION,token,max_age=86400,**COOKIE)
+    return {"ok":True}
+
+
 def identity(r, out):
+    token=r.cookies.get(SESSION)
+    if token:
+        with db() as conn:
+            row=conn.execute("SELECT uid,email FROM insight_sessions WHERE sid=%s AND expires>%s",
+                             (digest(token),int(time.time()))).fetchone()
+        if row:
+            return {"id":row[0],"email":row[1]}
+        out.delete_cookie(SESSION,**COOKIE)
     if "__Secure-neon-auth.session_token" not in r.cookies:
         return None
     res=upstream(r,"get-session")
@@ -57,14 +127,21 @@ def identity(r, out):
     if not res.is_success:
         raise HTTPException(503,"Unable to check your session")
     relay(res,out)
-    return (res.json() or {}).get("user")
+    user=(res.json() or {}).get("user")
+    if user and user.get("emailVerified") is True and user["email"].lower().endswith("@gmail.com"):
+        with db() as conn:
+            user["id"]=gmail_owner(conn,user["email"],user["id"])
+    return user
 
 
 @router.get("/workspace")
 def workspace(request:Request,response:Response):
     response.headers["Cache-Control"]="no-store"
     user=identity(request,response)
-    return {"signin":bool(auth),"storage":bool(database),
+    challenge=secrets.token_urlsafe(32)
+    if not user:
+        response.set_cookie(CHALLENGE,challenge,max_age=1800,**COOKIE)
+    return {"signin":bool(auth),"storage":bool(database),"client":CLIENT,"nonce":digest(challenge),
             "user":user["email"] if user else None}
 
 
@@ -117,6 +194,12 @@ def email_login(request:Request,response:Response,item:CodeRequest):
 @router.post("/logout")
 def logout(request:Request,response:Response):
     check(request)
+    token=request.cookies.get(SESSION)
+    if token:
+        with db() as conn:
+            conn.execute("DELETE FROM insight_sessions WHERE sid=%s",(digest(token),))
+        response.delete_cookie(SESSION,**COOKIE)
+        return {"ok":True}
     res=upstream(request,"sign-out",{})
     if not res.is_success:
         raise HTTPException(503,"Sign out failed")
