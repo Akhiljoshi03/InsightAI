@@ -50,7 +50,7 @@ th{background:#f1f3fa}td,th{padding:10px;font-size:14px}
 <p>Ask about trends or next steps. SmolLM2 runs on your device after a first download of about 390 MB. Check its answers against the charts. For exact calculations use Ask the dataset below.</p>
 <details><summary>Preview the local model context</summary><pre id="shared"></pre></details>
 <div id="conversation" aria-live="polite"></div>
-<form id="talk"><textarea required maxlength="500" id="message" aria-label="Message InsightAI" placeholder="What stands out in these numbers?" rows="2"></textarea><button>Load model &amp; ask</button><button id="stop" type="button" hidden>Stop</button></form>
+<form id="talk"><textarea required maxlength="500" id="message" aria-label="Message InsightAI" placeholder="What stands out in these numbers?" rows="2"></textarea><button>Ask InsightAI</button><button id="stop" type="button" hidden>Stop</button></form>
 <small id="chatState">Local chat · No API key needed</small>
 </article><article id="regional" hidden><h2>Revenue by region</h2><p id="leader"></p><div id="ranking"></div></article><article><h2>Ask the dataset</h2><p>Use a column name with count rows, total, average, min or max. Add “by” to group results. Answers use exact calculations.</p>
 <form id="ask"><input style="position:static;opacity:1;width:min(95%,400px);font:inherit;padding:12px" aria-label="Question" id="question" placeholder="total revenue by region" maxlength="140" required> <button>Calculate</button> <button type="button" id="report">Download report</button></form>
@@ -140,7 +140,7 @@ let historyText='',generation=0
 function resetConversation(){
  generation++;abort?.();$('#stop').hidden=true;historyText='';$('#conversation').replaceChildren()
  $('#talk button').disabled=false;$('#message').value=''
- $('#chatState').textContent='Local chat · Conversation resets when data changes'
+ $('#chatState').textContent='Rankings and row counts use exact calculations. Other prompts load the local model.'
 }
 async function call(path,method='GET',body){
  const r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
@@ -194,6 +194,15 @@ function infer(messages){
  })
 }
 $('#stop').onclick=()=>abort?.()
+function exactAnswer(q){
+ if(/^(?:how many rows(?: are there| are in (?:the |this )?dataset)?|count rows|row count)[?. ]*$/i.test(q))
+  return data.row_count.toLocaleString()+' rows.'
+ if(!data.regions?.length||!/\bregions?\b/i.test(q)||!/\brevenue\b/i.test(q))return
+ if(/\b(lowest|least|bottom|smallest|average|median|minimum|worst)\b/i.test(q))return
+ if(!/\b(highest|most|largest|lead|leads|leading|top|rank|best|maximum)\b/i.test(q))return
+ const top=data.regions[0],leaders=data.regions.filter(r=>r.value===top.value)
+ return 'Highest total revenue by region: '+leaders.map(r=>r.label).join(', ')+' · '+top.value.toLocaleString(undefined,{maximumFractionDigits:2})+'.'
+}
 $('#talk').onsubmit=async e=>{
  e.preventDefault()
  const question=$('#message').value.trim(),seq=generation,button=$('#talk button'),feed=$('#conversation')
@@ -201,17 +210,18 @@ $('#talk').onsubmit=async e=>{
  button.disabled=true
  $('#chatState').textContent='Analyzing your summary…'
  try{
- $('#stop').hidden=false
+ const exact=exactAnswer(question)
+ $('#stop').hidden=!!exact
  const messages=[{role:'system',content:'Answer briefly from these statistics only. Use the stated numbers exactly.'},
  {role:'user',content:$('#shared').textContent.slice(0,950)+' '+historyText.slice(-300)+' Question: '+question}]
- const reply=await infer(messages)
- button.textContent='Ask AI'
+ const reply=exact?{answer:exact,model:'Calculated from this CSV'}:await infer(messages)
+ if(!exact)button.textContent='Ask AI'
  if(seq!==generation)return
  const mine=el('p',question);mine.className='mine'
  feed.append(mine,el('p',reply.answer));feed.scrollTop=feed.scrollHeight
  historyText+=JSON.stringify([question,reply.answer])
  $('#message').value=''
- $('#chatState').textContent=reply.model+' · Generated locally'
+ $('#chatState').textContent=reply.model+(exact?'':' · Generated locally')
  }catch(err){if(seq===generation)$('#chatState').textContent=err.message}
  finally{if(seq===generation){button.disabled=false;$('#stop').hidden=true}}
 }
