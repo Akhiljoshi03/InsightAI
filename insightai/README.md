@@ -2,7 +2,7 @@
 
 [**Live CSV workspace ↗**](https://insight-ai-topaz.vercel.app/)
 
-The demo fits three k-means groups per eligible numeric field, plots regional revenue and supports “Which region has the highest revenue?” as a ranking by total. Questions use bounded parsing, not an LLM. The hosted FastAPI demo profiles UTF-8 CSV files, removes duplicates and estimates numeric trends in memory. Use non-sensitive samples under 600 KB. Authentication, persistent projects, ML training and provider-backed chat run in the full application below. Without an OpenAI key, chat returns a local profile summary.
+The hosted workspace offers Google sign-in through Neon managed authentication and one optional private PostgreSQL snapshot per account. Saving includes the original CSV and cleaning selection. Chat runs SmolLM2 360M locally via Transformers.js on demand (about 390 MB). The demo fits three k-means groups per eligible numeric field, plots regional revenue and supports “Which region has the highest revenue?” as a ranking by total. Questions use bounded parsing, not an LLM. The hosted FastAPI demo profiles UTF-8 CSV files, removes duplicates and estimates numeric trends in memory. Use non-sensitive samples under 600 KB. Multi-project management, additional ML training and provider-backed chat run in the full application below. Without an OpenAI key, chat returns a local profile summary.
 
 
 An AI-powered data analyst web app: upload a dataset, get automatic profiling,

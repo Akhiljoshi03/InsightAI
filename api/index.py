@@ -16,7 +16,7 @@ app.include_router(router)
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "storage": "in-memory"}
+    return {"status": "ok", "storage": "in-memory analysis, optional Neon cloud saves"}
 
 
 def cluster(values):

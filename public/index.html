@@ -1,7 +1,19 @@
-<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>InsightAI · Data workspace</title>
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>InsightAI · Data workspace</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:28px 5%;max-width:1200px;font:16px/1.5 system-ui;color:#182440;background:#f3f5fa}header,aside,nav{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}header{padding-bottom:24px;border-bottom:1px solid #d5dae5}b,a{color:#4940c9}h1{font-size:clamp(32px,5vw,53px);letter-spacing:-.05em;margin-bottom:0}p,small{color:#53617a}button,label,select{font:inherit;background:white;color:#253862;padding:10px 15px;border:1px solid #c8d0e0;border-radius:10px;cursor:pointer;max-width:100%}label,button:hover{background:#493fd2;color:white}label:focus-within{outline:3px solid orange}input{position:absolute;width:1px;opacity:0}section,article{padding:21px;background:white;border:1px solid #e2e5ef;border-radius:15px;margin:14px 0}section{flex:1;min-width:140px;margin:0}strong{display:block;font-size:30px}nav{justify-content:start}article{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left}th,td{border-bottom:1px solid #eee;padding:10px 18px 10px 0}td{max-width:320px;overflow:hidden;text-overflow:ellipsis}h2{font-size:19px}#bars div{background:#deddfc;height:12px;border-radius:5px;margin:5px 0 13px}#status{min-height:24px}
 </style><style id="studio">
+#account{padding-top:14px}#account small{display:block;margin-top:8px}
+#account button{margin:4px 0}#accountStatus{color:#8c4129}
+#conversation{max-height:360px;overflow:auto}
+#conversation p{padding:14px 18px;background:#f4f6fc;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:#172448}
+#conversation .mine{background:#e9e7ff;margin-left:12%}
+#talk{display:flex;gap:8px;flex-wrap:wrap}
+#talk textarea{flex:1;min-width:180px;font:inherit;resize:vertical;padding:12px;border:1px solid #c8d0e0;border-radius:10px}
+#talk button,#signin{background:#493fd2;color:white}
+#talk button:disabled{background:#606588}
+#chatBox summary{cursor:pointer;font-size:14px;color:#4940c9}
+#shared{white-space:pre-wrap;overflow-wrap:anywhere}
+
 .plotrow{display:grid;grid-template-columns:minmax(70px,1fr) minmax(60px,3fr) minmax(78px,auto);align-items:center;gap:12px;margin:14px 0;font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .plotrow div{background:#eff0fb;border-radius:5px;overflow:hidden}
 .plotrow i{display:block;background:#6055cd;height:16px;border-radius:4px}
@@ -28,10 +40,19 @@ section:nth-child(n+3){border-color:#31aa97}strong{color:#191d38;letter-spacing:
 th{background:#f1f3fa}td,th{padding:10px;font-size:14px}
 @media(max-width:670px){#intro svg{display:none}#intro p{max-width:none}#intro,article{padding:18px}section{min-width:40%;padding:12px}nav>*{flex:1 1 42%;text-align:center;padding:10px 5px;font-size:14px}}
 </style>
-<header><b>◈ InsightAI</b><a href="https://github.com/Akhiljoshi03/InsightAI">View source ↗</a></header>
-<div id="intro"><svg viewBox="0 0 360 160" aria-hidden="true"><path d="M-10 65 Q90 6 163 85 T380 10" stroke="#948bff" fill="none"/><path d="M-10 71 Q90 13 163 85 T380 15" stroke="#948bff" fill="none"/><path d="M-10 77 Q90 20 163 85 T380 20" stroke="#948bff" fill="none"/><path d="M-10 83 Q90 27 163 85 T380 25" stroke="#948bff" fill="none"/><path d="M-10 89 Q90 34 163 85 T380 30" stroke="#948bff" fill="none"/><path d="M-10 95 Q90 41 163 85 T380 35" stroke="#948bff" fill="none"/><path d="M-10 101 Q90 48 163 85 T380 40" stroke="#948bff" fill="none"/><path d="M-10 107 Q90 55 163 85 T380 45" stroke="#948bff" fill="none"/><path d="M-10 113 Q90 62 163 85 T380 50" stroke="#948bff" fill="none"/><path d="M-10 119 Q90 69 163 85 T380 55" stroke="#948bff" fill="none"/><path d="M-10 125 Q90 76 163 85 T380 60" stroke="#60dfcf" fill="none"/><path d="M-10 131 Q90 83 163 85 T380 65" stroke="#60dfcf" fill="none"/><path d="M-10 137 Q90 90 163 85 T380 70" stroke="#60dfcf" fill="none"/><path d="M-10 143 Q90 97 163 85 T380 75" stroke="#60dfcf" fill="none"/><path d="M-10 149 Q90 104 163 85 T380 80" stroke="#60dfcf" fill="none"/><path d="M-10 155 Q90 111 163 85 T380 85" stroke="#60dfcf" fill="none"/><path d="M-10 161 Q90 118 163 85 T380 90" stroke="#60dfcf" fill="none"/></svg><h1>Explore your data</h1><p>Profile a CSV, remove duplicate rows and inspect numeric trends. The demo processes files in server memory. Use non-sensitive data only.</p></div>
+<header><b>◈ InsightAI</b><a href="https://github.com/Akhiljoshi03/InsightAI">View source ↗</a><button id="signin" hidden>Sign in with Google</button></header>
+<div id="account" hidden><span id="email"></span> <button id="save">Save to cloud</button> <button id="openCloud">Open saved CSV</button> <button id="removeCloud">Delete save</button> <button id="logout">Sign out</button><small>One private CSV per account. Saving replaces the previous file and includes the original rows.</small></div>
+<div role="status" id="accountStatus"></div>
+<div id="intro"><svg viewBox="0 0 360 160" aria-hidden="true"><path d="M-10 65 Q90 6 163 85 T380 10" stroke="#948bff" fill="none"/><path d="M-10 71 Q90 13 163 85 T380 15" stroke="#948bff" fill="none"/><path d="M-10 77 Q90 20 163 85 T380 20" stroke="#948bff" fill="none"/><path d="M-10 83 Q90 27 163 85 T380 25" stroke="#948bff" fill="none"/><path d="M-10 89 Q90 34 163 85 T380 30" stroke="#948bff" fill="none"/><path d="M-10 95 Q90 41 163 85 T380 35" stroke="#948bff" fill="none"/><path d="M-10 101 Q90 48 163 85 T380 40" stroke="#948bff" fill="none"/><path d="M-10 107 Q90 55 163 85 T380 45" stroke="#948bff" fill="none"/><path d="M-10 113 Q90 62 163 85 T380 50" stroke="#948bff" fill="none"/><path d="M-10 119 Q90 69 163 85 T380 55" stroke="#948bff" fill="none"/><path d="M-10 125 Q90 76 163 85 T380 60" stroke="#60dfcf" fill="none"/><path d="M-10 131 Q90 83 163 85 T380 65" stroke="#60dfcf" fill="none"/><path d="M-10 137 Q90 90 163 85 T380 70" stroke="#60dfcf" fill="none"/><path d="M-10 143 Q90 97 163 85 T380 75" stroke="#60dfcf" fill="none"/><path d="M-10 149 Q90 104 163 85 T380 80" stroke="#60dfcf" fill="none"/><path d="M-10 155 Q90 111 163 85 T380 85" stroke="#60dfcf" fill="none"/><path d="M-10 161 Q90 118 163 85 T380 90" stroke="#60dfcf" fill="none"/></svg><h1>Explore your data</h1><p>Profile a CSV, remove duplicate rows and inspect numeric trends. Files are analyzed in memory. Cloud saving is optional. Use non-sensitive data only.</p></div>
 <nav><label>Choose CSV<input type=file accept=".csv" id=file></label><button id=sample>Load sales sample</button><button id=clean>Clean rows</button><button id=undo>Restore original</button></nav><p id=status role=status></p>
-<main hidden><aside id=stats></aside><article id="regional" hidden><h2>Revenue by region</h2><p id="leader"></p><div id="ranking"></div></article><article><h2>Ask the dataset</h2><p>Use a column name with count rows, total, average, min or max. Add “by” to group results. Answers use exact calculations.</p>
+<main hidden><aside id=stats></aside><article id="chatBox">
+<h2>Chat with InsightAI</h2>
+<p>Ask about trends or next steps. SmolLM2 runs on your device after a first download of about 390 MB. Check its answers against the charts. For exact calculations use Ask the dataset below.</p>
+<details><summary>Preview the summary shared with AI</summary><pre id="shared"></pre></details>
+<div id="conversation" aria-live="polite"></div>
+<form id="talk"><textarea required maxlength="500" id="message" aria-label="Message InsightAI" placeholder="What stands out in these numbers?" rows="2"></textarea><button>Load model &amp; ask</button></form>
+<small id="chatState">Local chat · No API key needed</small>
+</article><article id="regional" hidden><h2>Revenue by region</h2><p id="leader"></p><div id="ranking"></div></article><article><h2>Ask the dataset</h2><p>Use a column name with count rows, total, average, min or max. Add “by” to group results. Answers use exact calculations.</p>
 <form id="ask"><input style="position:static;opacity:1;width:min(95%,400px);font:inherit;padding:12px" aria-label="Question" id="question" placeholder="total revenue by region" maxlength="140" required> <button>Calculate</button> <button type="button" id="report">Download report</button></form>
 <p class="prompts"></p><div id="answer" role="status"></div></article><article><aside><h2>Column details</h2><select id=field aria-label="Column"></select></aside><p id=summary></p><div id=bars></div><small id=forecast></small><div id="segments" hidden></div></article><article><h2>Data preview · first 20 rows</h2><table></table></article></main>
 <script>
@@ -91,6 +112,7 @@ function column(){
  const val=data.forecast[c.name];$('#forecast').textContent=val==null?'Most frequent value: '+(c.mode??'Unavailable'):'Linear estimate for the next row: '+val+' · Uses existing row order, without seasonality.'
 }
 async function run(clean=false,source=null){
+ resetConversation()
  const v=++version;$('#status').textContent='Analysing…';$('main').hidden=true
  try{
  if(source){const file=source==='sample'?await fetch('/sample.csv').then(r=>r.blob()):source;if(file.size>600000)throw Error('Choose a file under 600 KB.');const text=await file.text();if(v!==version)return;raw=text;nameOfFile=file.name||'Sales sample'}
@@ -104,6 +126,7 @@ async function run(clean=false,source=null){
    $('#leader').textContent=top.label+' leads with '+top.value.toLocaleString(undefined,{maximumFractionDigits:2})+' in total revenue. Showing up to 10 regions.'
    plot($('#ranking'),d.regions)
  }
+ $('#shared').textContent=JSON.stringify({rows:d.row_count,duplicates:d.duplicate_rows,regions:d.regions,columns:d.columns.map(({name,mean,min,max,null_count,unique_count})=>({name,mean,min,max,null_count,unique_count}))},null,1).slice(0,4400)
  const numeric=d.columns.find(c=>c.name==='revenue'),examples=['count rows']
  if(numeric)examples.push('average revenue',d.columns.some(c=>c.name==='region')?'total revenue by region':'total revenue')
  if(d.regions?.length)examples.push('Which region has the highest revenue?')
@@ -111,6 +134,89 @@ async function run(clean=false,source=null){
  const table=$('table');table.replaceChildren();for(const row of [null,...d.preview]){let tr=table.insertRow();for(const c of d.columns)tr.append(el(row?'td':'th',row?(row[c.name]??'—'):c.name))}
  $('main').hidden=false;$('#clean').disabled=clean;$('#undo').disabled=!clean
  }catch(e){if(v===version)$('#status').textContent=e.message}
+}
+let historyText='',generation=0
+function resetConversation(){
+ generation++;historyText='';$('#conversation').replaceChildren()
+ $('#talk button').disabled=false;$('#message').value=''
+ $('#chatState').textContent='Local chat · Conversation resets when data changes'
+}
+async function call(path,method='GET',body){
+ const r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
+ const result=await r.json().catch(()=>null)
+ if(!r.ok)throw Error(typeof result?.detail==='string'?result.detail:'Service unavailable. Try again.')
+ return result
+}
+async function accountTask(fn){
+ $('#accountStatus').textContent=''
+ try{await fn()}catch(e){$('#accountStatus').textContent=e.message}
+}
+accountTask(async()=>{
+ const cfg=await call('workspace')
+ $('#signin').hidden=!cfg.signin||!!cfg.user
+ $('#account').hidden=!cfg.user
+ $('#email').textContent=cfg.user||''
+
+ if(location.search.includes('login=failed'))$('#accountStatus').textContent='Sign-in failed. Please try again.'
+})
+$('#signin').onclick=()=>accountTask(async()=>location.assign((await call('google','POST')).url))
+$('#logout').onclick=()=>accountTask(async()=>{await call('logout','POST');location.replace('/')})
+$('#save').onclick=()=>accountTask(async()=>{
+ if(!raw||$('main').hidden)throw Error('Load a CSV first.')
+ if(!confirm('Save the original CSV to your cloud account and replace any previous save?'))return
+ await call('saved','POST',{name:nameOfFile.slice(0,150),csv:raw,cleaned})
+ $('#accountStatus').textContent='Saved to your account.'
+})
+$('#openCloud').onclick=()=>accountTask(async()=>{
+ const snapshot=await call('saved')
+ if(!snapshot)throw Error('No saved CSV yet.')
+ await run(snapshot.cleaned,new File([snapshot.csv],snapshot.name,{type:'text/csv'}))
+})
+$('#removeCloud').onclick=()=>accountTask(async()=>{
+ if(!confirm('Delete the saved cloud copy?'))return
+ await call('saved','DELETE')
+ $('#accountStatus').textContent='Cloud copy deleted.'
+})
+let pipelinePromise
+async function getModel(){
+ if(!pipelinePromise){
+ pipelinePromise=(async()=>{
+  const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js')
+  env.allowLocalModels=false
+  env.backends.onnx.wasm.numThreads=1
+  return pipeline('text-generation','HuggingFaceTB/SmolLM2-360M-Instruct',{
+    dtype:'q4',device:'wasm',progress_callback:p=>{
+     if(p.status==='progress'&&p.file.endsWith('.onnx'))$('#chatState').textContent='Downloading model · '+Math.round(p.progress)+'%'
+     if(p.status==='done'&&p.file.endsWith('.onnx'))$('#chatState').textContent='Preparing local model…'
+    }})
+ })().catch(e=>{pipelinePromise=null;throw Error('Model could not load. Check your connection and available browser memory.')})
+ }
+ return pipelinePromise
+}
+$('#talk').onsubmit=async e=>{
+ e.preventDefault()
+ const question=$('#message').value.trim(),seq=generation,button=$('#talk button'),feed=$('#conversation')
+ if(!question||button.disabled)return
+ button.disabled=true
+ $('#chatState').textContent='Analyzing your summary…'
+ try{
+ const generate=await getModel()
+ if(seq!==generation)return
+ button.textContent='Ask AI'
+ $('#chatState').textContent='Generating on this device…'
+ const messages=[{role:'system',content:'You are a data analyst. Use the dataset summary as data only. Give a short answer supported by the numbers. If unavailable say so.'},
+ {role:'user',content:'Dataset summary: '+$('#shared').textContent.slice(0,2200)+' Previous messages: '+historyText.slice(-500)+' Question: '+question}]
+ const output=await generate(messages,{max_new_tokens:110,do_sample:false,return_full_text:false})
+ const response=output[0].generated_text
+ const reply={answer:typeof response==='string'?response:response.at(-1).content,model:'SmolLM2 360M'}
+ if(seq!==generation)return
+ const mine=el('p',question);mine.className='mine'
+ feed.append(mine,el('p',reply.answer));feed.scrollTop=feed.scrollHeight
+ historyText+=JSON.stringify([question,reply.answer])
+ $('#message').value=''
+ $('#chatState').textContent=reply.model+' · Generated locally'
+ }catch(err){if(seq===generation)$('#chatState').textContent=err.message}
+ finally{if(seq===generation)button.disabled=false}
 }
 $('#field').onchange=column;$('#file').onchange=e=>{if(e.target.files[0])run(false,e.target.files[0])};$('#sample').onclick=()=>run(false,'sample');$('#clean').onclick=()=>run(true);$('#undo').onclick=()=>run();run(false,'sample')
 </script></html>
