@@ -4,6 +4,9 @@ import re
 
 def plan(columns, question):
     text = question.strip().lower().rstrip("?")
+    ranked = re.fullmatch(r"(?:which|what) (.+?) (?:has|had) (?:the )?(?:highest|most|largest) (?:total )?(.+)", text)
+    if ranked:
+        text = f"total {ranked[2]} by {ranked[1]}"
     terms = {"sum":"SUM","total":"SUM","average":"AVG","mean":"AVG","avg":"AVG",
              "highest":"MAX","max":"MAX","maximum":"MAX","lowest":"MIN","minimum":"MIN","min":"MIN"}
     def find(label):

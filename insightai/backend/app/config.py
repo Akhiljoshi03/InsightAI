@@ -1,11 +1,22 @@
 """Centralized app configuration, loaded from environment variables (.env)."""
+import secrets
+from pydantic import model_validator
 from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     environment: str = "development"
-    secret_key: str = "dev-secret-key-change-in-prod"
+    secret_key: str = ""
+
+    @model_validator(mode="after")
+    def validate_key(self):
+        if self.secret_key.strip() in {"", "dev-secret-key-change-in-prod", "change-me-to-a-random-64-char-string"} or len(self.secret_key.strip()) < 32:
+            if self.environment.lower() not in {"development", "test", "local"}:
+                raise ValueError("Set a random SECRET_KEY of at least 32 characters")
+            self.secret_key = secrets.token_urlsafe(48)
+        return self
+
     access_token_expire_minutes: int = 60
     refresh_token_expire_days: int = 14
     frontend_url: str = "http://localhost:5173"

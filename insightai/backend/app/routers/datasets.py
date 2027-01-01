@@ -46,13 +46,18 @@ async def upload_dataset(
     os.makedirs(settings.upload_dir, exist_ok=True)
     stored_name = f"{uuid.uuid4()}.{ext}"
     dest_path = os.path.join(settings.upload_dir, stored_name)
-    with open(dest_path, "wb") as out:
-        shutil.copyfileobj(file.file, out)
-
-    size_mb = os.path.getsize(dest_path) / (1024 * 1024)
-    if size_mb > settings.max_upload_mb:
-        os.remove(dest_path)
-        raise HTTPException(status_code=413, detail="File exceeds max upload size")
+    remaining = settings.max_upload_mb * 1024**2
+    try:
+        with open(dest_path, "xb") as out:
+            while chunk := await file.read(min(65536, remaining + 1)):
+                remaining -= len(chunk)
+                if remaining < 0:
+                    raise HTTPException(413, "File exceeds max upload size")
+                out.write(chunk)
+    except BaseException:
+        if os.path.isfile(dest_path):
+            os.remove(dest_path)
+        raise
 
     dataset = models.Dataset(
         project_id=project_id,

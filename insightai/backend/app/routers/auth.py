@@ -1,5 +1,9 @@
 """Registration, login, token refresh, and Google OAuth."""
-from datetime import timedelta
+from datetime import datetime, timedelta
+from hashlib import sha256
+from urllib.parse import urlencode
+import secrets
+from fastapi import Request, Response
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -41,7 +45,7 @@ def register(payload: schemas.UserCreate, db: Session = Depends(get_db)):
 @router.post("/login", response_model=schemas.Token)
 def login(payload: schemas.UserLogin, db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.email == payload.email).first()
-    if not user or not user.hashed_password or not verify_password(payload.password, user.hashed_password):
+    if not user or not user.is_active or not user.hashed_password or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     return _issue_tokens(user)
 
@@ -52,7 +56,7 @@ def refresh_token(refresh_token: str, db: Session = Depends(get_db)):
     if not payload or payload.get("type") != "refresh":
         raise HTTPException(status_code=401, detail="Invalid refresh token")
     user = db.query(models.User).filter(models.User.id == payload["sub"]).first()
-    if not user:
+    if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="User not found")
     return _issue_tokens(user)
 
@@ -60,19 +64,27 @@ def refresh_token(refresh_token: str, db: Session = Depends(get_db)):
 @router.get("/google/login")
 def google_login():
     """Redirect the browser to Google's OAuth consent screen."""
-    params = (
-        f"client_id={settings.google_client_id}"
-        f"&redirect_uri={settings.google_redirect_uri}"
-        "&response_type=code"
-        "&scope=openid%20email%20profile"
-        "&access_type=offline"
-    )
-    return RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{params}")
+    if not settings.google_client_id or not settings.google_client_secret:
+        raise HTTPException(503, "Google sign-in is not configured")
+    state = secrets.token_urlsafe(32)
+    params = urlencode(dict(client_id=settings.google_client_id,
+                            redirect_uri=settings.google_redirect_uri,
+                            response_type="code", scope="openid email profile", state=state))
+    response = RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{params}")
+    response.set_cookie("oauth_state", state, max_age=300, **cookie_options())
+    return response
+
+
+def cookie_options():
+    secure = settings.environment.lower() not in {"development", "test", "local"} or settings.google_redirect_uri.startswith("https://")
+    return dict(httponly=True, secure=secure, samesite="lax", path="/api/auth/google")
 
 
 @router.get("/google/callback")
-async def google_callback(code: str, db: Session = Depends(get_db)):
-    """Exchange the auth code for tokens, upsert the user, and redirect to the frontend with our own JWTs."""
+async def google_callback(request: Request, code: str, state: str = "", db: Session = Depends(get_db)):
+    expected = request.cookies.get("oauth_state", "")
+    if not expected or not secrets.compare_digest(expected.encode(), state.encode()):
+        raise HTTPException(400, "Invalid OAuth state")
     async with httpx.AsyncClient() as client:
         token_res = await client.post(
             "https://oauth2.googleapis.com/token",
@@ -94,6 +106,8 @@ async def google_callback(code: str, db: Session = Depends(get_db)):
         userinfo_res.raise_for_status()
         info = userinfo_res.json()
 
+    if info.get("email_verified") is not True:
+        raise HTTPException(403, "Verified email required")
     user = db.query(models.User).filter(models.User.google_sub == info["sub"]).first()
     if not user:
         user = db.query(models.User).filter(models.User.email == info["email"]).first()
@@ -106,13 +120,42 @@ async def google_callback(code: str, db: Session = Depends(get_db)):
         )
         db.add(user)
     else:
+        if not user.is_active or user.google_sub not in (None, info["sub"]):
+            raise HTTPException(403, "Cannot sign in to this account")
         user.google_sub = info["sub"]
     db.commit()
     db.refresh(user)
 
-    tokens = _issue_tokens(user)
-    redirect_url = (
-        f"{settings.frontend_url}/oauth/callback"
-        f"?access_token={tokens.access_token}&refresh_token={tokens.refresh_token}"
-    )
-    return RedirectResponse(redirect_url)
+    ticket = secrets.token_urlsafe(32)
+    now = datetime.utcnow()
+    db.query(models.LoginTicket).filter(models.LoginTicket.expires <= now).delete()
+    db.add(models.LoginTicket(digest=sha256(ticket.encode()).hexdigest(),
+                              user_id=user.id, expires=now + timedelta(seconds=60)))
+    db.commit()
+    response = RedirectResponse(f"{settings.frontend_url}/oauth/callback")
+    response.delete_cookie("oauth_state", path="/api/auth/google")
+    response.set_cookie("login_ticket", ticket, max_age=60, **cookie_options())
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@router.post("/google/exchange", response_model=schemas.Token)
+def exchange(request: Request, response: Response, db: Session = Depends(get_db)):
+    if request.headers.get("origin") != settings.frontend_url:
+        raise HTTPException(403, "Unexpected origin")
+    digest = sha256(request.cookies.get("login_ticket", "").encode()).hexdigest()
+    query = db.query(models.LoginTicket).filter(models.LoginTicket.digest == digest,
+                                               models.LoginTicket.expires > datetime.utcnow())
+    ticket = query.first()
+    if not ticket:
+        raise HTTPException(401, "Invalid or expired login")
+    user_id = ticket.user_id
+    if query.delete(synchronize_session=False) != 1:
+        raise HTTPException(401, "Login already used")
+    db.commit()
+    user = db.get(models.User, user_id)
+    if not user or not user.is_active:
+        raise HTTPException(403, "Account unavailable")
+    response.delete_cookie("login_ticket", path="/api/auth/google")
+    response.headers["Cache-Control"] = "no-store"
+    return _issue_tokens(user)

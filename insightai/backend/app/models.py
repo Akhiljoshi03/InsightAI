@@ -16,6 +16,13 @@ def gen_uuid():
     return str(uuid.uuid4())
 
 
+class LoginTicket(Base):
+    __tablename__ = "login_tickets"
+    digest = Column(String(64), primary_key=True)
+    user_id = Column(UUID(as_uuid=False), ForeignKey("users.id"), nullable=False)
+    expires = Column(DateTime, nullable=False)
+
+
 class User(Base):
     __tablename__ = "users"
 

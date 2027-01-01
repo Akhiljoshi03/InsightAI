@@ -4,14 +4,14 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app import models
+from app import models, schemas
 from app.database import get_db
 from app.deps import require_admin
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
-@router.get("/users")
+@router.get("/users", response_model=list[schemas.UserOut])
 def list_users(db: Session = Depends(get_db), _: models.User = Depends(require_admin)):
     return db.query(models.User).order_by(models.User.created_at.desc()).all()
 

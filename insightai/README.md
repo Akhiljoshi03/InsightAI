@@ -2,7 +2,7 @@
 
 [**Live CSV workspace ↗**](https://insight-ai-topaz.vercel.app/)
 
-The hosted FastAPI demo profiles UTF-8 CSV files, removes duplicates and estimates numeric trends in memory. Use non-sensitive samples under 600 KB. Authentication, persistent projects, ML training and provider-backed chat run in the full application below. Without an OpenAI key, chat returns a local profile summary.
+The demo fits three k-means groups per eligible numeric field, plots regional revenue and supports “Which region has the highest revenue?” as a ranking by total. Questions use bounded parsing, not an LLM. The hosted FastAPI demo profiles UTF-8 CSV files, removes duplicates and estimates numeric trends in memory. Use non-sensitive samples under 600 KB. Authentication, persistent projects, ML training and provider-backed chat run in the full application below. Without an OpenAI key, chat returns a local profile summary.
 
 
 An AI-powered data analyst web app: upload a dataset, get automatic profiling,
@@ -150,12 +150,12 @@ pip install -r requirements.txt
 PYTHONPATH=. pytest tests/test_data_service.py tests/test_ml_service.py -v
 ```
 
-These two files test pure logic (no DB needed) and pass out of the box.
-`test_auth.py`/`test_datasets.py` stubs are included in `tests/` as a
-starting point for API-level tests — they need a running Postgres or an
-in-memory SQLite override of `get_db` to execute.
+Run `python -m pytest tests` in the backend for service tests and the SQLite workflow in `tests/test_workflow.py`. The latter covers authentication, upload, cleaning, reporting, admin responses, rate limits and mocked OAuth. From the repository root, run `python -m pytest test_demo.py` for the hosted API.
 
 ## Security notes
+
+Set ENVIRONMENT=production and supply a random SECRET_KEY of at least 32 characters. Development falls back to a temporary per-process key. Google login requires same-site frontend and API origins, HTTPS in production, FRONTEND_URL without a trailing slash and the login_tickets table. The backend exchanges an HttpOnly ticket once within 60 seconds. SlowAPI limits are per process unless configured with shared storage.
+
 
 - Passwords hashed with bcrypt; JWT access + refresh tokens
 - NL→SQL queries run against an isolated, per-request in-memory SQLite copy
