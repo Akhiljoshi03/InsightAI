@@ -31,7 +31,7 @@ def upstream(r, path, payload=None, params=None):
         raise HTTPException(503, "Sign-in unavailable")
     cookies = {k:v for k,v in r.cookies.items() if k.startswith("__Secure-neon-auth.")}
     try:
-        with httpx.Client(headers={"Origin":origin,"User-Agent":r.headers.get("user-agent","InsightAI")},
+        with httpx.Client(headers={"Origin":origin,"x-neon-auth-middleware":"true","User-Agent":r.headers.get("user-agent","InsightAI")},
                           cookies=cookies,timeout=12) as client:
             return client.request("POST" if payload is not None else "GET", auth+"/"+path,
                                   json=payload,params=params)
@@ -48,11 +48,14 @@ def relay(res, out):
 
 
 def identity(r, out):
-    if not any(k.endswith(".session_token") for k in r.cookies):
+    if "__Secure-neon-auth.session_token" not in r.cookies:
         return None
     res=upstream(r,"get-session")
+    if res.status_code==401:
+        out.delete_cookie("__Secure-neon-auth.session_token",secure=True,httponly=True)
+        return None
     if not res.is_success:
-        raise HTTPException(401,"Sign in again")
+        raise HTTPException(503,"Unable to check your session")
     relay(res,out)
     return (res.json() or {}).get("user")
 
@@ -80,7 +83,8 @@ def login(request:Request,response:Response):
 
 @router.get("/finish")
 def finish(request:Request,neon_auth_session_verifier:str=""):
-    if not neon_auth_session_verifier or not any(k.endswith((".session_challenge",".session_challange")) for k in request.cookies):
+    if not neon_auth_session_verifier or not any(k in request.cookies for k in
+          ("__Secure-neon-auth.session_challenge","__Secure-neon-auth.session_challange")):
         return RedirectResponse("/?login=failed")
     res=upstream(request,"get-session",params={"neon_auth_session_verifier":neon_auth_session_verifier})
     out=RedirectResponse("/" if res.is_success and (res.json() or {}).get("user") else "/?login=failed")
