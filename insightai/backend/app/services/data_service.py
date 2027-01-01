@@ -156,7 +156,7 @@ def _strip_whitespace(df: pd.DataFrame, columns=None) -> pd.DataFrame:
     cols = columns or df.select_dtypes(include=["object"]).columns.tolist()
     for c in cols:
         if c in df.columns:
-            df[c] = df[c].astype(str).str.strip()
+            df[c] = df[c].map(lambda v: v.strip() if isinstance(v, str) else v).replace("", np.nan)
     return df
 
 

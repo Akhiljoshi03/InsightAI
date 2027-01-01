@@ -2,6 +2,7 @@
 from io import StringIO
 import csv
 import math
+from insightai.backend.app.services.local_analysis import plan, report
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -16,7 +17,7 @@ def health():
 
 
 @app.post("/api/analyze")
-async def analyze(request: Request, response: Response, clean: bool = False):
+async def analyze(request: Request, response: Response, clean: bool = False, question: str = ""):
     response.headers["Cache-Control"] = "no-store"
     raw = await request.body()
     if len(raw) > 600000:
@@ -40,10 +41,25 @@ async def analyze(request: Request, response: Response, clean: bool = False):
     if df.empty:
         raise HTTPException(400, "No rows remain after cleaning.")
     profile = profile_dataframe(df)
+    profile["report"] = report(profile)
+    if question:
+        try:
+            op,field,group = plan(df.columns,question)
+            if field and not pd.api.types.is_numeric_dtype(df[field]):
+                raise ValueError("Select a numeric column.")
+            groups = df.groupby(group, dropna=False) if group else [(None,df)]
+            values = []
+            for key,part in groups:
+                n = len(part) if op=="COUNT" else part[field].agg("mean" if op=="AVG" else op.lower())
+                if math.isfinite(n):
+                    values.append({"label":str(key) if group else "Result","value":round(float(n),4)})
+            profile["answer"] = sorted(values,key=lambda x:x["value"],reverse=True)[:100]
+        except ValueError as exc:
+            raise HTTPException(400,str(exc)) from exc
     profile["forecast"] = {}
     for name in df.select_dtypes(include="number"):
         series = df[name].replace([np.inf,-np.inf],np.nan).dropna()
-        if len(series) >= 3:
+        if len(series) >= 3 and not name.lower().endswith("_id"):
             slope, intercept = np.polyfit(np.arange(len(series)),series.to_numpy(dtype=float),1)
             estimate = float(slope*len(series)+intercept)
             if math.isfinite(estimate):

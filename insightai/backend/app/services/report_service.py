@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from html import escape
 import os
 
 import openpyxl
@@ -23,6 +24,9 @@ Keep each string field to 2-4 sentences and each list to 3-6 items."""
 
 
 def generate_report_content(profile: dict, title: str) -> dict:
+    if not ai_service.settings.openai_api_key:
+        from .local_analysis import report
+        return report(profile)
     client = ai_service.get_client()
     from app.config import get_settings
     settings = get_settings()
@@ -45,7 +49,7 @@ def export_pdf(title: str, content: dict, out_path: str) -> str:
     h2 = ParagraphStyle("H2", parent=styles["Heading2"], textColor=colors.HexColor("#6D28D9"))
     body = styles["BodyText"]
 
-    story = [Paragraph(title, h1), Spacer(1, 16)]
+    story = [Paragraph(escape(title), h1), Spacer(1, 16)]
     section_titles = {
         "executive_summary": "Executive Summary",
         "dataset_overview": "Dataset Overview",
@@ -63,9 +67,9 @@ def export_pdf(title: str, content: dict, out_path: str) -> str:
         story.append(Paragraph(label, h2))
         if isinstance(value, list):
             for item in value:
-                story.append(Paragraph(f"&bull; {item}", body))
+                story.append(Paragraph(f"&bull; {escape(str(item))}", body))
         else:
-            story.append(Paragraph(str(value), body))
+            story.append(Paragraph(escape(str(value)), body))
         story.append(Spacer(1, 10))
 
     doc.build(story)

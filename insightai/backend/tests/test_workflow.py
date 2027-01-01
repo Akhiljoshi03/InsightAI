@@ -36,4 +36,9 @@ def test_upload_analyze_clean_and_undo(tmp_path, monkeypatch):
     assert c.post(url+"/undo-clean").json()["row_count"] == 3
     answer = c.post("/api/chat", json={"dataset_id":data["id"], "message":"How many rows?"})
     assert answer.status_code == 200 and "3" in answer.json()["text"]
+    query = c.post("/api/chat/nl2sql", json={"dataset_id":data["id"], "question":"total price"})
+    assert query.json()["rows"][0]["result"] == 18, query.text
+    report = c.post("/api/reports/generate", json={"dataset_id":data["id"], "title":"Orders"})
+    assert report.status_code == 200, report.text
     engine.dispose()
+

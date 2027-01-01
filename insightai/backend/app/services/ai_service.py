@@ -88,6 +88,9 @@ _FORBIDDEN = re.compile(r"\b(insert|update|delete|drop|alter|truncate|--|;.*\S)\
 
 
 def nl_to_sql(columns: list[dict], question: str) -> str:
+    if not settings.openai_api_key:
+        from .local_analysis import summary_sql
+        return summary_sql([c["name"] for c in columns], question)
     col_desc = ", ".join(f"{c['name']} ({c['dtype']})" for c in columns)
     client = get_client()
     response = client.chat.completions.create(

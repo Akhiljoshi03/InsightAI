@@ -5,10 +5,30 @@
 <header><b>◈ InsightAI</b><a href="https://github.com/Akhiljoshi03/InsightAI">View source ↗</a></header>
 <h1>Explore your data</h1><p>Profile a CSV, remove duplicate rows and inspect numeric trends. The demo processes files in server memory. Use non-sensitive data only.</p>
 <nav><label>Choose CSV<input type=file accept=".csv" id=file></label><button id=sample>Load sales sample</button><button id=clean>Clean rows</button><button id=undo>Restore original</button></nav><p id=status role=status></p>
-<main hidden><aside id=stats></aside><article><aside><h2>Column details</h2><select id=field aria-label="Column"></select></aside><p id=summary></p><div id=bars></div><small id=forecast></small></article><article><h2>Data preview · first 20 rows</h2><table></table></article></main>
+<main hidden><aside id=stats></aside><article><h2>Ask the dataset</h2><p>Use a column name with count rows, total, average, min or max. Add “by” to group results. Answers use exact calculations.</p>
+<form id="ask"><input style="position:static;opacity:1;width:min(95%,400px);font:inherit;padding:12px" aria-label="Question" id="question" placeholder="total revenue by region" maxlength="140" required> <button>Calculate</button> <button type="button" id="report">Download report</button></form>
+<div id="answer" role="status"></div></article><article><aside><h2>Column details</h2><select id=field aria-label="Column"></select></aside><p id=summary></p><div id=bars></div><small id=forecast></small></article><article><h2>Data preview · first 20 rows</h2><table></table></article></main>
 <script>
 const $=id=>document.querySelector(id),el=(t,s)=>{let e=document.createElement(t);e.textContent=s;return e}
-let raw,nameOfFile,data,version=0
+let raw,nameOfFile,data,version=0,cleaned=false
+$('#ask').onsubmit=async e=>{
+ e.preventDefault()
+ const seq=++version,answer=$('#answer')
+ answer.textContent='Calculating…'
+ try{
+ const r=await fetch('/api/analyze?clean='+cleaned+'&question='+encodeURIComponent($('#question').value),{method:'POST',body:raw})
+ const out=await r.json()
+ if(seq!==version)return
+ if(!r.ok)throw Error(out.detail||'Check your question.')
+ const list=out.answer.map(x=>x.label+' · '+x.value.toLocaleString(undefined,{maximumFractionDigits:4}))
+ answer.replaceChildren(...(list.length?list:['No numeric results']).map(t=>el('p',t)))
+ }catch(error){if(seq===version)answer.textContent=error.message}
+}
+$('#report').onclick=()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([Object.values(data.report).flat().join('\n')],{type:'text/plain'}))
+ a.download='InsightAI-report.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
 function column(){
  const c=data.columns[$('#field').selectedIndex]
  $('#summary').textContent=[c.dtype,c.unique_count+' unique',c.null_count+' missing',c.mean!=null?'Mean '+Number(c.mean).toFixed(2):''].filter(Boolean).join(' · ')
@@ -23,7 +43,7 @@ async function run(clean=false,source=null){
  try{
  if(source){const file=source==='sample'?await fetch('/sample.csv').then(r=>r.blob()):source;if(file.size>600000)throw Error('Choose a file under 600 KB.');const text=await file.text();if(v!==version)return;raw=text;nameOfFile=file.name||'Sales sample'}
  const r=await fetch('/api/analyze?clean='+clean,{method:'POST',body:raw});const d=await r.json();if(v!==version)return;if(!r.ok)throw Error(d.detail||'Analysis failed')
- data=d;$('#status').textContent=nameOfFile+(clean?' · Trimmed text, dropped empty rows and removed duplicates':' · Original')
+ cleaned=clean;data=d;$("#answer").replaceChildren();$('#status').textContent=nameOfFile+(clean?' · Trimmed text, dropped empty rows and removed duplicates':' · Original')
  $('#stats').replaceChildren(...['Rows','Columns','Duplicates','Missing cells'].map((s,i)=>{let e=el('section',s);e.append(el('strong',[d.row_count,d.column_count,d.duplicate_rows,d.columns.reduce((n,c)=>n+c.null_count,0)][i].toLocaleString()));return e}))
  $('#field').replaceChildren(...d.columns.map(c=>new Option(c.name)));$('#field').selectedIndex=Math.max(0,d.columns.findIndex(c=>c.name==='revenue'));column()
  const table=$('table');table.replaceChildren();for(const row of [null,...d.preview]){let tr=table.insertRow();for(const c of d.columns)tr.append(el(row?'td':'th',row?(row[c.name]??'—'):c.name))}
