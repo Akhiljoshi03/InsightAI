@@ -1,1 +1,1 @@
-{"outputDirectory":"public","functions":{"api/index.py":{"includeFiles":"insightai/backend/app/services/data_service.py","excludeFiles":"{insightai/frontend/**,insightai/backend/tests/**}"}},"rewrites":[{"source":"/api/:path*","destination":"/api/index"}]}
+{"outputDirectory":"public","functions":{"api/index.py":{"includeFiles":"insightai/backend/app/services/*.py","maxDuration":60,"excludeFiles":"{insightai/frontend/**,insightai/backend/tests/**}"}},"rewrites":[{"source":"/api/:path*","destination":"/api/index"}]}

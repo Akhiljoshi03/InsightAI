@@ -8,7 +8,10 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request, Response
 from insightai.backend.app.services.data_service import profile_dataframe, apply_cleaning, load_dataframe
 
+from insightai.backend.app.services.workspace import router
+
 app = FastAPI()
+app.include_router(router)
 
 
 @app.get("/api/health")
