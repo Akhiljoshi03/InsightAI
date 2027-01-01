@@ -1,8 +1,8 @@
 # InsightAI — AI Data Analyst
 
-[**Explore the sample sales data ↗**](https://akhil-joshi-analytics-lab.swiftblock4.chatgpt.site/#InsightAI)
+[**Live CSV workspace ↗**](https://insight-ai-topaz.vercel.app/)
 
-This read-only demo uses the sample dataset. It does not run the AI backend.
+The hosted FastAPI demo profiles UTF-8 CSV files, removes duplicates and estimates numeric trends in memory. Use non-sensitive samples under 600 KB. Authentication, persistent projects, ML training and provider-backed chat run in the full application below. Without an OpenAI key, chat returns a local profile summary.
 
 
 An AI-powered data analyst web app: upload a dataset, get automatic profiling,
