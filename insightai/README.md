@@ -1,5 +1,10 @@
 # InsightAI — AI Data Analyst
 
+[**Explore the sample sales data ↗**](https://akhil-joshi-analytics-lab.swiftblock4.chatgpt.site/#InsightAI)
+
+This read-only demo uses the sample dataset. It does not run the AI backend.
+
+
 An AI-powered data analyst web app: upload a dataset, get automatic profiling,
 one-click cleaning, interactive charts, ML models, forecasts, anomaly
 detection, an AI chat interface (with NL→SQL), and exportable executive
